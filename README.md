@@ -119,3 +119,55 @@ Future Improvements
 Project Status
 
 Functional simulation prototype with tested sensor processing, state transitions, alert mechanisms, and IoT data transmission.
+
+---
+
+## ThingSpeak Dashboard
+
+Real-time visualization of environmental measurements, risk scores, and system states collected during Wokwi simulation tests.
+
+### Environmental Monitoring
+
+| Temperature Monitor | Humidity Monitor |
+| :---: | :---: |
+| ![Temperature](screenshots/temperature_gauge.jpg) | ![Humidity](screenshots/humidity_gauge.jpg) |
+
+### Environmental Risk Score
+
+![Risk Gauge](screenshots/risk_gauge.jpg)
+
+### System State Indicators
+
+| Normal | Warning | Critical |
+| :---: | :---: | :---: |
+| ![Normal](screenshots/normal_state.jpg) | ![Warning](screenshots/warning_state.jpg) | ![Critical](screenshots/critical_state.jpg) |
+
+The screenshots show the system in its CRITICAL state, with the normal and warning indicators inactive.
+
+### Real-Time Sensor Data
+
+| Temperature | Humidity |
+| :---: | :---: |
+| ![Temperature Graph](screenshots/temperature.jpg) | ![Humidity Graph](screenshots/humidity.jpg) |
+
+### Moving Average Analysis
+
+| Average Temperature | Average Humidity |
+| :---: | :---: |
+| ![Average Temperature](screenshots/average_temperature.jpg) | ![Average Humidity](screenshots/average_humidity.jpg) |
+
+### Risk and State Analysis
+
+| Risk Score | Machine State |
+| :---: | :---: |
+| ![Risk Score](screenshots/risk_score.jpg) | ![Machine State](screenshots/machine_state.jpg) |
+
+**Machine State Definitions:**
+
+- 0: NORMAL
+- 1: WARNING
+- 2: CRITICAL
+- 3: SENSOR_ERROR
+
+---
+

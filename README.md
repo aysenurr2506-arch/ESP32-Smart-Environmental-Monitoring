@@ -1,335 +1,121 @@
+ESP32 Smart Environmental Monitoring System
 
-#include <DHT.h>
-#include <WiFi.h>
-#include <ThingSpeak.h>
-WiFiClient client;
+Project Overview
 
-const char* SSID = "Wokwi-GUEST";
-const char* PASSWORD = "";
-const char* API_KEY=;
+An ESP32-based IoT environmental monitoring prototype designed to monitor temperature and humidity, analyze environmental conditions, and provide real-time alerts and cloud-based visualization.
 
-unsigned long channelID = 3606333;
+Key Features
 
-enum MachineState {
-  NORMAL,
-    WARNING,
-      CRITICAL,
-        SENSOR_ERROR
-        };
+- Real-time temperature and humidity monitoring
+- Finite State Machine (FSM)
+- Non-blocking sensor scheduling using millis()
+- Circular buffer for the last 10 measurements
+- Moving average filtering
+- Hysteresis-based state transitions
+- Dynamic risk scoring (0–100)
+- LED and buzzer notifications
+- ThingSpeak IoT integration
+- Real-time monitoring dashboard
 
-        MachineState getMachineState(float temp);
-        void applyMachineState(MachineState state);
-        void addSample(float temp, float hum);
-        float getAverageTemperature();
-        float getAverageHumidity();
-        int calculateRiskScore(float temp, float avgTemp, float hum);
+System Architecture
 
-        void sendToThingSpeak(float temp, float hum,
-                             float avgTemp, float avgHum,
-                                                  int risk, MachineState state);
+DHT22 Sensor → ESP32 → Data Processing → Risk Analysis → Alert System & ThingSpeak Dashboard
 
-                                                  const int DHTPIN = 13;
-                                                  DHT dht(DHTPIN, DHT22);
+Hardware Components
 
-                                                  const int RED_LED = 14;
-                                                  const int YELLOW_LED = 26;
-                                                  const int GREEN_LED = 25;
-                                                  const int BUZZER = 27;
+Component| Quantity
+ESP32 DevKit| 1
+DHT22 Sensor| 1
+Red LED| 1
+Yellow LED| 1
+Green LED| 1
+220Ω Resistor| 3
+Buzzer| 1
 
-                                                  // Hysteresis
-                                                  const float WARNING_ON = 28.0;
-                                                  const float WARNING_OFF = 26.0;
-                                                  const float CRITICAL_ON = 35.0;
-                                                  const float CRITICAL_OFF = 33.0;
+GPIO Configuration
 
-                                                  // Zamanlayicilar
-                                                  unsigned long previousMillis = 0;
-                                                  const unsigned long interval = 2000;
+Component| GPIO
+DHT22| 13
+Red LED| 14
+Yellow LED| 26
+Green LED| 25
+Buzzer| 27
 
-                                                  unsigned long previousUpload = 0;
-                                                  const unsigned long uploadInterval = 20000;
+Algorithms
 
-                                                  // Circular Buffer
-                                                  const int BUFFER_SIZE = 10;
+Circular Buffer
 
-                                                  float temperatureBuffer[BUFFER_SIZE];
-                                                  float humidityBuffer[BUFFER_SIZE];
+Stores the last 10 valid sensor measurements using fixed-size memory.
 
-                                                  int bufferIndex = 0;
-                                                  int sampleCount = 0;
+Moving Average
 
-                                                  MachineState currentState = NORMAL;
+Reduces the effect of short-term sensor fluctuations.
 
-                                                  void addSample(float temp, float hum) {
+Hysteresis
 
-                                                    temperatureBuffer[bufferIndex] = temp;
-                                                      humidityBuffer[bufferIndex] = hum;
+Prevents frequent state transitions when temperature fluctuates near threshold values.
 
-                                                        bufferIndex = (bufferIndex + 1) % BUFFER_SIZE;
+Risk Scoring
 
-                                                          if (sampleCount < BUFFER_SIZE) {
-                                                              sampleCount++;
-                                                                }
-                                                                }
+Calculates a heuristic environmental risk score based on current temperature, average temperature, humidity, and temperature deviation.
 
-                                                                float getAverageTemperature() {
+Simulation Test Results
 
-                                                                  if (sampleCount == 0)
-                                                                      return NAN;
+Temperature| System State| Output
+25°C| NORMAL| Green LED
+30°C| WARNING| Yellow LED
+36°C| CRITICAL| Red LED + Buzzer
+34°C| CRITICAL| Red LED + Buzzer
+33°C| WARNING| Yellow LED
+27°C| WARNING| Yellow LED
+26°C| NORMAL| Green LED
 
-                                                                        float sum = 0;
+IoT Dashboard
 
-                                                                          for (int i = 0; i < sampleCount; i++) {
-                                                                              sum += temperatureBuffer[i];
-                                                                                }
+The system transmits six parameters to ThingSpeak:
 
-                                                                                  return sum / sampleCount;
-                                                                                  }
+- Current temperature
+- Current humidity
+- Average temperature
+- Average humidity
+- Risk score
+- System state
 
-                                                                                  float getAverageHumidity() {
+Technologies Used
 
-                                                                                    if (sampleCount == 0)
-                                                                                        return NAN;
+- C++
+- Arduino Framework
+- ESP32
+- Wokwi Simulator
+- ThingSpeak
+- Wi-Fi
+- Embedded Systems
+- Internet of Things (IoT)
 
-                                                                                          float sum = 0;
+Getting Started
 
-                                                                                            for (int i = 0; i < sampleCount; i++) {
-                                                                                                sum += humidityBuffer[i];
-                                                                                                  }
+1. Open the project in Wokwi.
+2. Install the required libraries listed in libraries.txt.
+3. Create a ThingSpeak channel with six fields.
+4. Configure your own Channel ID and Write API Key.
+5. Start the simulation.
 
-                                                                                                    return sum / sampleCount;
-                                                                                                    }
+Never publish your personal API keys.
 
-                                                                                                    // Risk Score
-                                                                                                    int calculateRiskScore(float temp,
-                                                                                                                           float avgTemp,
-                                                                                                                                                  float hum) {
+Current Limitations
 
-                                                                                                                                                    if (isnan(temp) || isnan(avgTemp) || isnan(hum))
-                                                                                                                                                        return -1;
+- Tested in simulation, not yet on physical hardware.
+- Risk scoring is heuristic and has not been scientifically validated.
+- Secure HTTPS communication is planned for a future version.
 
-                                                                                                                                                          float temperatureRisk =
-                                                                                                                                                              constrain((temp - 25.0) * 4.0, 0.0, 40.0);
+Future Improvements
 
-                                                                                                                                                                float averageRisk =
-                                                                                                                                                                    constrain((avgTemp - 25.0) * 3.0, 0.0, 30.0);
+- Physical hardware implementation
+- Secure HTTPS communication
+- Advanced sensor fault detection
+- Historical data analysis
+- Adaptive environmental risk assessment
 
-                                                                                                                                                                      float humidityRisk =
-                                                                                                                                                                          constrain((hum - 50.0) * 0.5, 0.0, 20.0);
+Project Status
 
-                                                                                                                                                                            float increaseRisk =
-                                                                                                                                                                                constrain((temp - avgTemp) * 2.0, 0.0, 10.0);
-
-                                                                                                                                                                                  return round(temperatureRisk +
-                                                                                                                                                                                                 averageRisk +
-                                                                                                                                                                                                                humidityRisk +
-                                                                                                                                                                                                                               increaseRisk);
-                                                                                                                                                                                                                               }
-
-                                                                                                                                                                                                                               // State Machine ve Hysteresis
-                                                                                                                                                                                                                               MachineState getMachineState(float temp) {
-
-                                                                                                                                                                                                                                 if (isnan(temp))
-                                                                                                                                                                                                                                     return SENSOR_ERROR;
-
-                                                                                                                                                                                                                                       if (temp >= CRITICAL_ON)
-                                                                                                                                                                                                                                           return CRITICAL;
-
-                                                                                                                                                                                                                                             if (currentState == CRITICAL &&
-                                                                                                                                                                                                                                                   temp > CRITICAL_OFF)
-                                                                                                                                                                                                                                                       return CRITICAL;
-
-                                                                                                                                                                                                                                                         if (temp >= WARNING_ON)
-                                                                                                                                                                                                                                                             return WARNING;
-
-                                                                                                                                                                                                                                                               if ((currentState == WARNING ||
-                                                                                                                                                                                                                                                                      currentState == CRITICAL) &&
-                                                                                                                                                                                                                                                                            temp > WARNING_OFF)
-                                                                                                                                                                                                                                                                                return WARNING;
-
-                                                                                                                                                                                                                                                                                  return NORMAL;
-                                                                                                                                                                                                                                                                                  }
-
-                                                                                                                                                                                                                                                                                  void applyMachineState(MachineState state) {
-
-                                                                                                                                                                                                                                                                                    digitalWrite(GREEN_LED, state == NORMAL);
-                                                                                                                                                                                                                                                                                      digitalWrite(YELLOW_LED, state == WARNING);
-
-                                                                                                                                                                                                                                                                                        digitalWrite(RED_LED,
-                                                                                                                                                                                                                                                                                            state == CRITICAL || state == SENSOR_ERROR);
-
-                                                                                                                                                                                                                                                                                              if (state == CRITICAL) {
-                                                                                                                                                                                                                                                                                                  tone(BUZZER, 1000);
-                                                                                                                                                                                                                                                                                                    } else {
-                                                                                                                                                                                                                                                                                                        noTone(BUZZER);
-                                                                                                                                                                                                                                                                                                          }
-                                                                                                                                                                                                                                                                                                          }
-
-                                                                                                                                                                                                                                                                                                          // ThingSpeak veri gonderme
-                                                                                                                                                                                                                                                                                                          void sendToThingSpeak(float temp, float hum,
-                                                                                                                                                                                                                                                                                                                               float avgTemp, float avgHum,
-                                                                                                                                                                                                                                                                                                                                                    int risk, MachineState state) {
-
-                                                                                                                                                                                                                                                                                                                                                      Serial.println("====================");
-                                                                                                                                                                                                                                                                                                                                                        Serial.println("VERI GONDERME BASLADI");
-
-                                                                                                                                                                                                                                                                                                                                                          Serial.print("WiFi Status: ");
-                                                                                                                                                                                                                                                                                                                                                            Serial.println(WiFi.status());
-
-                                                                                                                                                                                                                                                                                                                                                              if (WiFi.status() != WL_CONNECTED) {
-
-                                                                                                                                                                                                                                                                                                                                                                  Serial.println("WiFi BAGLANTI HATASI");
-                                                                                                                                                                                                                                                                                                                                                                      WiFi.reconnect();
-                                                                                                                                                                                                                                                                                                                                                                          return;
-                                                                                                                                                                                                                                                                                                                                                                            }
-
-                                                                                                                                                                                                                                                                                                                                                                              if (isnan(temp) || isnan(hum) ||
-                                                                                                                                                                                                                                                                                                                                                                                    isnan(avgTemp) || isnan(avgHum) ||
-                                                                                                                                                                                                                                                                                                                                                                                          risk < 0) {
-
-                                                                                                                                                                                                                                                                                                                                                                                              Serial.println("Gecersiz sensor verisi");
-                                                                                                                                                                                                                                                                                                                                                                                                  return;
-                                                                                                                                                                                                                                                                                                                                                                                                    }
-
-                                                                                                                                                                                                                                                                                                                                                                                                      ThingSpeak.setField(1, temp);
-                                                                                                                                                                                                                                                                                                                                                                                                        ThingSpeak.setField(2, hum);
-                                                                                                                                                                                                                                                                                                                                                                                                          ThingSpeak.setField(3, avgTemp);
-                                                                                                                                                                                                                                                                                                                                                                                                            ThingSpeak.setField(4, avgHum);
-                                                                                                                                                                                                                                                                                                                                                                                                              ThingSpeak.setField(5, risk);
-                                                                                                                                                                                                                                                                                                                                                                                                                ThingSpeak.setField(6, (int)state);
-
-                                                                                                                                                                                                                                                                                                                                                                                                                  int result = ThingSpeak.writeFields(
-                                                                                                                                                                                                                                                                                                                                                                                                                      channelID, API_KEY
-                                                                                                                                                                                                                                                                                                                                                                                                                        );
-
-                                                                                                                                                                                                                                                                                                                                                                                                                          Serial.print("ThingSpeak sonuc kodu: ");
-                                                                                                                                                                                                                                                                                                                                                                                                                            Serial.println(result);
-
-                                                                                                                                                                                                                                                                                                                                                                                                                              if (result == 200) {
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                  Serial.println("VERI BASARIYLA GONDERILDI!");
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                    } else {
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                        Serial.println("VERI GONDERME HATASI!");
-                                                                                                                                                                                                                                                                                                                                                                                                                                          }
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                            Serial.println("====================");
-                                                                                                                                                                                                                                                                                                                                                                                                                                            }
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                            void setup() {
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                              Serial.begin(115200);
-                                                                                                                                                                                                                                                                                                                                                                                                                                                dht.begin();
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                  pinMode(RED_LED, OUTPUT);
-                                                                                                                                                                                                                                                                                                                                                                                                                                                    pinMode(YELLOW_LED, OUTPUT);
-                                                                                                                                                                                                                                                                                                                                                                                                                                                      pinMode(GREEN_LED, OUTPUT);
-                                                                                                                                                                                                                                                                                                                                                                                                                                                        pinMode(BUZZER, OUTPUT);
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                          applyMachineState(currentState);
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                            Serial.println("WiFi baglantisi baslatiliyor...");
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                              WiFi.mode(WIFI_STA);
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                WiFi.setAutoReconnect(true);
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                  WiFi.begin(SSID, PASSWORD, 6);
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                    ThingSpeak.begin(client);
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                    }
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                    void loop() {
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                      unsigned long currentMillis = millis();
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                        if (currentMillis - previousMillis >= interval) {
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                            previousMillis = currentMillis;
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                float temperature = dht.readTemperature();
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    float humidity = dht.readHumidity();
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        if (!isnan(temperature) && !isnan(humidity)) {
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              addSample(temperature, humidity);
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  }
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      float avgTemp = getAverageTemperature();
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          float avgHum = getAverageHumidity();
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              int riskScore =
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    calculateRiskScore(temperature, avgTemp, humidity);
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        currentState = getMachineState(temperature);
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            applyMachineState(currentState);
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                Serial.print("Anlik sicaklik: ");
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    Serial.print(temperature);
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        Serial.println(" C");
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            Serial.print("Ortalama sicaklik: ");
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                Serial.print(avgTemp);
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    Serial.println(" C");
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        Serial.print("Anlik nem: ");
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            Serial.print(humidity);
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                Serial.println(" %");
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    Serial.print("Ortalama nem: ");
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        Serial.print(avgHum);
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            Serial.println(" %");
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                if (currentState == NORMAL)
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      Serial.println("NORMAL");
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          else if (currentState == WARNING)
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                Serial.println("WARNING");
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    else if (currentState == CRITICAL)
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          Serial.println("CRITICAL");
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              else
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    Serial.println("SENSOR ERROR");
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        Serial.print("Risk Score: ");
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            if (riskScore == -1) {
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  Serial.println("SENSOR ERROR");
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      } else {
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            Serial.print(riskScore);
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  Serial.println("/100");
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        if (riskScore >= 70)
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                Serial.println("HIGH RISK");
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      else if (riskScore >= 40)
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              Serial.println("MEDIUM RISK");
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    else
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            Serial.println("LOW RISK");
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                }
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    Serial.print("Kayitli olcum: ");
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        Serial.print(sampleCount);
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            Serial.println("/10");
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                Serial.print("Sonraki index: ");
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    Serial.println(bufferIndex);
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        Serial.print("WiFi: ");
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            if (WiFi.status() == WL_CONNECTED) {
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  Serial.println("CONNECTED");
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      } else {
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            Serial.println("NOT CONNECTED");
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                }
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    if (currentMillis - previousUpload >= uploadInterval) {
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          previousUpload = currentMillis;
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                sendToThingSpeak(temperature, humidity,
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       avgTemp, avgHum,
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              riskScore, currentState);
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  }
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      Serial.println("--------------------");
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        }
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        }
-
+Functional simulation prototype with tested sensor processing, state transitions, alert mechanisms, and IoT data transmission.
